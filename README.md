@@ -409,11 +409,17 @@ The **Mode** column shows where each field appears: **Both** = fast and detail; 
 This Actor uses **pay per event** pricing — you pay for what the run actually returns, not for
 compute time.
 
-| Event | When it is charged |
-|---|---|
-| **Actor start** | Once per run, when the run starts. |
-| **Property listing** | Each listing returned from a search: listing ID and URL, price, address with suburb, state and postcode, coordinates, property type, bedrooms, bathrooms, parking spaces and photos. |
-| **Property listing with full detail** | Each listing returned with its full detail record — everything above plus the full description, property features, agent and agency contacts, inspection and auction times, listing status and days on market, nearby schools, market insights and high-resolution photos. Charged for single property URLs, and for runs with **Fetch full property details** enabled. |
+| Event | Price | When it is charged |
+|---|---|---|
+| **Actor start** | $0.04 | Once per run. Covers the fixed work every run does before a single listing exists — including pulling the first page of search results, which arrives in one block whether you want 10 listings or 10,000. |
+| **Property listing** | $0.0025 | Each listing returned from a search: listing ID and URL, price, address with suburb, state and postcode, coordinates, property type, bedrooms, bathrooms, parking spaces and photos. |
+| **Property listing with full detail** | $0.005 | Each listing returned with its full detail record — everything above plus the full description, property features, agent and agency contacts, inspection and auction times, listing status and days on market, nearby schools, market insights and high-resolution photos. Charged for single property URLs, and for runs with **Fetch full property details** enabled. |
+
+Prices shown are for the Apify Free plan and **drop on every paid plan** — down to
+$0.0017 per listing and $0.0033 per detailed listing on the highest tier.
+
+**What a typical run costs (Free plan):** 100 listings = **$0.29** · 100 listings with full
+detail = **$0.54** · 1,000 listings = **$2.54** · 1,000 with full detail = **$5.04**.
 
 A few notes so there are no surprises:
 
@@ -422,7 +428,8 @@ A few notes so there are no surprises:
 - Set a **maximum cost per run** in the run options and the Actor checks it before it starts
   working: if the budget cannot pay for a single result, it stops immediately and tells you,
   rather than running up a bill.
-- Prices drop on higher Apify subscription tiers.
+- Fewer, larger runs are cheaper than many small ones: the run-start charge is per run,
+  so scraping 1,000 listings in one run costs far less per listing than 100 runs of 10.
 
 ---
 
