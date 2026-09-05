@@ -10,47 +10,67 @@
 
 ## Key Features
 
-### Complete Property Data Extraction
-- **Core Listing**  listing ID, canonical URL, headline, full description, price display, promo level, listing type, lifecycle status
+### Two Speeds, One Actor
+
+A single switch (`detailMode`) lets you trade speed for depth:
+
+- **Fast mode (default, `detailMode: false`)**  the quickest way to pull listings at scale. Returns the essentials for every property: ID, listing URL, price, full address, suburb/state/postcode, GPS coordinates, dwelling type, bedrooms, bathrooms, car spaces, and photos. Ideal for building lists, market scans, and feeding downstream pipelines.
+- **Detail mode (`detailMode: true`)**  the complete picture. Everything in fast mode **plus** full description, agent & agency contacts, nearby schools, market insights, inspection & auction info, and more. Slower, because each property is looked up individually  but exhaustive.
+
+### Works With Any Search  Including Large Areas
+
+- **Paste any domain.com.au search URL** straight from your browser  every filter you applied is honored automatically.
+- **Large searches are fully supported.** Searches that return thousands of listings (e.g. a whole state) are handled end-to-end, so you get well beyond the small page limit a single search normally exposes.
+- **Map-view and inspection-times URLs supported**, in addition to standard list searches.
+- **No duplicates.** Every property appears once, even across very large result sets.
+
+### Single Property URLs Also Supported
+
+- Paste a direct link to one listing (e.g. `https://www.domain.com.au/342-whale-beach-road-palm-beach-nsw-2108-2020501730`) and the Actor returns that single property's **full detail record**  description, agent & agency contacts, schools, market insights, everything.
+- Mix search URLs and single-property URLs freely in the same `start_urls` list.
+- `detailMode` and `maxResults` are ignored for single-property URLs  there's only one listing to return, and it's always returned in full.
+
+### What You Get (Detail Mode)
+
+- **Core Listing**  listing ID, canonical URL, headline, full description, price, promo level, listing type, lifecycle status
 - **Property Attributes**  dwelling type, bedroom count, bathroom count, car spaces, additional features list
 - **Market Timing**  days on market, active-since date, time-on-market formatted strings
 - **Location**  full address string, structured address components (suburb, postcode, state, area, region, suburb ID), GPS coordinates
+- **Media**  high-resolution images and thumbnails, including floor plans
+- **Advertiser**  full agency block  name, address, logo, banner, agent contacts with phone, email, and social URLs
+- **Nearby Schools**  name, education level, year range, gender, system (Government/Private), geo coordinates, website URL
+- **Inspection & Auction**  appointment-only flag, booking availability, inspection planner metadata, auction availability
+- **Market Insights**  suburb price guide, multi-year price trend, price direction, and recent sales data (where available)
+- **Tracking Metadata**  sale method, ad type, days listed, core property ID, interactive floorplan flag
 
-### Rich Enrichment Data
-- **Media**  high-resolution JPEG images (1440px wide, domain CDN) and WebP thumbnails (640×480, domainstatic CDN), including floor plans
-- **Advertiser**  full agency block  name, address, logo URL, agency banner, preferred brand color, domain profile URL, social links
-- **Agent Contacts**  per-agent: name, photo, email, phone numbers (mobile, general, fax), social media URLs, domain profile URL
-- **Nearby Schools**  school name, education level, year range, gender, system (Government/Private), geo coordinates, website URL
-- **Inspection**  appointment-only flag, booking availability, inspection planner metadata
-- **Auction**  auction availability header and auction type metadata
-
-### Market Intelligence
-- **Price Guide**  suburb median price guide (numeric)
-- **Price Series**  5-year annual price trend data (values + years)
-- **Price Direction**  directional signal (positive/negative/neutral)
-- **Price Charts**  pre-built trend chart URLs (standard and large format)
-- **Recent Sales**  sales count, price low/high, duration window, suburb context
-
-### Tracking & Analytics Metadata
-- Sale method (private treaty, auction, etc.), ad type, days listed, core property ID, interactive floorplan flag
-- `search_mode` context (buy, newdev, rent), homepass enabled status, phone enquiry preference
-
-### Two Enrichment States
-- **Full record**  search data + property-details API enrichment (all fields populated)
-- **Partial record**  search data only when enrichment fails, `enrichment_failed: true` flag set, no results dropped
+### Reliable by Design
+- **No results dropped.** If a property's full detail lookup can't be completed in detail mode, the Actor still saves what it has and flags the record with `enrichment_failed: true`  you never silently lose a listing.
 
 ---
 
 ## Quick Start
 
-### Scrape a specific property search
+### Fast scan (default)  essentials only, maximum speed
 
 ```json
 {
   "start_urls": [
     { "url": "https://www.domain.com.au/sale/sydney-region-nsw/" }
   ],
-  "maxResults": 10
+  "maxResults": 10,
+  "detailMode": false
+}
+```
+
+### Full detail  everything, including agents, schools & market insights
+
+```json
+{
+  "start_urls": [
+    { "url": "https://www.domain.com.au/sale/sydney-region-nsw/" }
+  ],
+  "maxResults": 10,
+  "detailMode": true
 }
 ```
 
@@ -65,24 +85,36 @@
 }
 ```
 
-### Fetch a specific address
-
-```json
-{
-  "start_urls": [
-    { "url": "https://www.domain.com.au/sale/?street=67%2f32+manning+street" }
-  ],
-  "maxResults": 1
-}
-```
-
 ### Multiple search URLs in one run
 
 ```json
 {
   "start_urls": [
     { "url": "https://www.domain.com.au/sale/sydney-region-nsw/house/3-bedrooms/" },
-    { "url": "https://www.domain.com.au/sale/melbourne-region-vic/apartment/?price=300000-800000" }
+    { "url": "https://www.domain.com.au/rent/melbourne-region-vic/?price=300000-800000" }
+  ],
+  "maxResults": 20
+}
+```
+
+### Single property  full detail for one listing
+
+```json
+{
+  "start_urls": [
+    { "url": "https://www.domain.com.au/342-whale-beach-road-palm-beach-nsw-2108-2020501730" }
+  ]
+}
+```
+
+You can also mix single-property URLs with search URLs in the same run:
+
+```json
+{
+  "start_urls": [
+    { "url": "https://www.domain.com.au/sale/sydney-region-nsw/house/3-bedrooms/" },
+    { "url": "https://www.domain.com.au/342-whale-beach-road-palm-beach-nsw-2108-2020501730" },
+    { "url": "https://www.domain.com.au/4-82-dickens-street-elwood-vic-3184-18201773" }
   ],
   "maxResults": 20
 }
@@ -107,40 +139,93 @@
 
 | Parameter | Type | Required | Default | Description |
 |-----------|------|----------|---------|-------------|
-| `start_urls` | array | ✅ |  | One or more domain.com.au search result URLs to scrape |
-| `maxResults` | integer | ❌ | 10 | Max listings to scrape **per URL**. `0` = fetch all available results. |
+| `start_urls` | array | ✅ |  | One or more domain.com.au URLs to scrape  search result URLs, or single-property listing URLs. |
+| `maxResults` | integer | ❌ | 10 | Max listings to scrape **per URL**. `0` = fetch all available results. Ignored for single-property URLs (always exactly 1 result). |
+| `detailMode` | boolean | ❌ | `false` | `false` = fast mode (essentials only, fastest). `true` = full detail per property (description, agents, schools, market insights, etc.)  slower. Ignored for single-property URLs, which always return full detail. |
+
+### Fast Mode vs Detail Mode
+
+| | Fast mode (`detailMode: false`) | Detail mode (`detailMode: true`) |
+|---|---|---|
+| Speed | ⚡ Fastest | 🐢 Slower (one lookup per property) |
+| ID, URL, price, address, beds/baths/cars | ✅ | ✅ |
+| GPS coordinates, photos | ✅ | ✅ |
+| Description, features list | — | ✅ |
+| Agent & agency contacts | — | ✅ |
+| Nearby schools | — | ✅ |
+| Market insights | — | ✅ |
+| Inspection / auction details | — | ✅ |
+
+Use **fast mode** when you need lots of listings quickly (lead lists, market scans). Use **detail mode** when you need the full record for each property.
 
 ### How `maxResults` Works
 
 `maxResults` is a **per-URL limit**, not a global total. If you provide 5 URLs and set `maxResults: 20`, the Actor will attempt to fetch up to 20 listings from each URL independently  up to 100 results total.
 
-Setting `maxResults: 0` removes the per-URL limit and scrapes every listing the search returns.
+Setting `maxResults: 0` removes the per-URL limit and scrapes every listing the search returns, including very large searches that exceed the page limit a single search normally exposes.
 
 ### Supported URL Formats
 
-Any search URL you can construct on domain.com.au works as input. Copy it directly from your browser after applying filters.
+Any search URL you can construct on domain.com.au works as input, and so does a direct link to a single listing. Copy it directly from your browser.
 
 | Example | URL Pattern |
 |---------|-------------|
 | State/region sale | `https://www.domain.com.au/sale/sydney-region-nsw/` |
+| Rent | `https://www.domain.com.au/rent/?bedrooms=2-any&price=400-800` |
 | Bedrooms + bathrooms | `/sale/melbourne-region-vic/house/3-bedrooms/?bathrooms=2-any` |
 | Price range | `/sale/brisbane-region-qld/?price=400000-800000` |
 | Property type | `/sale/?ptype=town-house,pent-house` |
-| New developments | `/sale/?establishedtype=new` |
 | Multiple filters | `/sale/?ptype=house&carspaces=2-any&features=gardencourtyard,gas` |
-| Street address search | `/sale/?street=32+manning+street` |
+| Map-area search | `/rent/?...&displaymap=1` |
+| Inspection times | `/rent/inspection-times/?...&inspectiondate=2026-06-22` |
 | Sort order | `/sale/sydney-region-nsw/?sort=price-asc` |
 | Exclude under offer | `/sale/sydney-region-nsw/?excludeunderoffer=1` |
+| **Single property listing** | `/342-whale-beach-road-palm-beach-nsw-2108-2020501730` |
 
-All filter combinations domain.com.au supports are honored automatically.
+All filter combinations domain.com.au supports are honored automatically. A single-property URL (one path segment ending in the listing's numeric id, exactly as domain.com.au links to it) is detected automatically and returns that listing's full detail  no separate mode or setting needed.
 
 ---
 
 ## 📤 Output Structure
 
-Each listing produces one record in the dataset.
+Each listing produces one record in the dataset. The fields you get depend on the mode.
 
-### Sample Output Record
+### Fast Mode Sample (`detailMode: false`)
+
+```json
+{
+  "id": 2020908421,
+  "seo_url": "https://www.domain.com.au/1880-frankston-flinders-road-hastings-vic-3915-2020908421",
+  "price": "$3,000,000 - $3,300,000",
+  "address": "1880 Frankston-Flinders Road, Hastings VIC 3915",
+  "dwelling_type": "House",
+  "bedroom_count": 3,
+  "bathroom_count": 2,
+  "carspace_count": 8,
+  "geo_location": {
+    "latitude": -38.2898318,
+    "longitude": 145.1833328
+  },
+  "metadata": {
+    "address_components": {
+      "suburb": "Hastings",
+      "state": "VIC",
+      "postcode": "3915"
+    }
+  },
+  "thumbnails": [
+    { "url": "https://rimh2.domainstatic.com.au/.../2020908421_1_1_...", "type": "photo", "category": "image" }
+  ],
+  "media": [
+    { "media_type": "image", "type": "photo", "image_url": "https://rimh2.domainstatic.com.au/.../2020908421_1_1_..." }
+  ],
+  "enrichment_failed": true
+}
+```
+
+> In fast mode, `enrichment_failed: true` simply indicates the record contains search-layer essentials only (no per-property detail lookup was requested). It is **not** an error.
+
+### Detail Mode Sample (`detailMode: true`)
 
 ```json
 {
@@ -204,13 +289,6 @@ Each listing produces one record in the dataset.
       "image_url": "https://rimh2.domain.com.au/.../2020313302_19_3_..."
     }
   ],
-  "thumbnails": [
-    {
-      "url": "https://rimh2.domainstatic.com.au/.../2020313302_1_1_...",
-      "type": "photo",
-      "category": "IMAGE"
-    }
-  ],
 
   "advertiser": {
     "id": 11789,
@@ -221,7 +299,6 @@ Each listing produces one record in the dataset.
       "logo_url": "https://images.domain.com.au/img/Agencys/11789/logo_11789.png",
       "agency_banner_image_url": "https://images.domain.com.au/img/Agencys/11789/banner_11789.png"
     },
-    "preferred_color_hex": "#ffffff",
     "agency_listing_contacts": [
       {
         "agent_id": "1903069",
@@ -288,62 +365,66 @@ Each listing produces one record in the dataset.
 
 ### Field Reference
 
-| Field | Type | Description |
-|-------|------|-------------|
-| `id` | integer | domain.com.au listing ID |
-| `seo_url` | string | Canonical listing URL on domain.com.au |
-| `listing_type` | string | Listing type, e.g. `"property"` |
-| `lifecycle_status` | string | Listing status  `"Live"`, `"New Home"`, etc. |
-| `search_mode` | string | Search context  `"buy"`, `"newdev"`, etc. |
-| `headline` | string | Listing title written by the agent |
-| `description` | string | Full property description text |
-| `price` | string | Display price string, e.g. `"$280,000"` |
-| `promo_level` | string | Listing tier  `"Elite"`, `"Standard"`, etc. |
-| `dwelling_type` | string | Property type  `"House"`, `"Townhouse"`, `"Apartment"`, etc. |
-| `bedroom_count` | number | Number of bedrooms |
-| `bathroom_count` | number | Number of bathrooms |
-| `carspace_count` | integer | Number of car spaces |
-| `additional_features` | array | Feature list, e.g. `"Air conditioning"`, `"Dishwasher"` |
-| `days_on_market` | number\|null | Days listing has been active. `null` for new developments |
-| `time_on_market_formats` | object | Formatted active-since strings for display |
-| `address` | string | Full display address |
-| `metadata` | object | Structured address breakdown  suburb, postcode, state, area, region, suburb ID |
-| `geo_location` | object | `latitude` and `longitude` |
-| `media` | array | Hi-res JPEG images (1440px) via domain CDN. Includes floor plans. Each item has `media_type`, `type`, `image_url` |
-| `thumbnails` | array | WebP thumbnails (640×480) via domainstatic CDN. Each item has `url`, `type`, `category` |
-| `advertiser` | object | Full agency block  name, address, logo, banner, agent contacts, phone, email, social URLs |
-| `schools` | array | Nearby schools with level, year range, gender, system, geo, website |
-| `inspection_schedule` | object | `is_by_appointment_only`, `is_bookings_enabled` |
-| `inspection_metadata` | object | Inspection planner flag and title |
-| `auction_metadata` | object | Auction availability header |
-| `tracking_metadata` | object | `saleMethod`, `adType`, `daysListed`, `corePropertyID`, `hasInteractiveFloorplan` |
-| `market_insights` | object | Price guide, 5-year series, direction, chart URLs, recent sales data. Present for some listings only |
-| `phone_enquiry_preference` | boolean | Whether the agent prefers phone enquiries |
-| `homepass_enabled` | boolean | Whether Homepass digital key access is enabled |
-| `enrichment_failed` | boolean | `true` when property-details fetch failed  search data saved, enrichment fields are `null` |
+The **Mode** column shows where each field appears: **Both** = fast and detail; **Detail** = detail mode only.
+
+| Field | Type | Mode | Description |
+|-------|------|------|-------------|
+| `id` | integer | Both | domain.com.au listing ID |
+| `seo_url` | string | Both | Canonical listing URL on domain.com.au |
+| `price` | string | Both | Display price string, e.g. `"$280,000"` |
+| `address` | string | Both | Full display address |
+| `dwelling_type` | string | Both | Property type  `"House"`, `"Townhouse"`, `"Apartment"`, etc. |
+| `bedroom_count` | number | Both | Number of bedrooms |
+| `bathroom_count` | number | Both | Number of bathrooms |
+| `carspace_count` | integer | Both | Number of car spaces |
+| `geo_location` | object | Both | `latitude` and `longitude` |
+| `metadata` | object | Both | Structured address breakdown. Fast mode: suburb, state, postcode. Detail mode: full breakdown incl. area, region, suburb ID |
+| `media` | array | Both | Property images. Detail mode also includes floor plans. Each item has `media_type`, `type`, `image_url` |
+| `thumbnails` | array | Fast | Thumbnail image references. Each item has `url`, `type`, `category` |
+| `enrichment_failed` | boolean | Both | `false` for full detail records. `true` for fast-mode records, or when a detail lookup couldn't be completed (search data still saved) |
+| `listing_type` | string | Detail | Listing type, e.g. `"property"` |
+| `lifecycle_status` | string | Detail | Listing status  `"Live"`, `"New Home"`, etc. |
+| `search_mode` | string | Detail | Search context  `"buy"`, `"rent"`, `"newdev"` |
+| `headline` | string | Detail | Listing title written by the agent |
+| `description` | string | Detail | Full property description text |
+| `promo_level` | string | Detail | Listing tier  `"Elite"`, `"Standard"`, etc. |
+| `additional_features` | array | Detail | Feature list, e.g. `"Air conditioning"`, `"Dishwasher"` |
+| `days_on_market` | number\|null | Detail | Days listing has been active. `null` for new developments |
+| `time_on_market_formats` | object | Detail | Formatted active-since strings for display |
+| `advertiser` | object | Detail | Full agency block  name, address, logo, banner, agent contacts, phone, email, social URLs |
+| `schools` | array | Detail | Nearby schools with level, year range, gender, system, geo, website |
+| `inspection_schedule` | object | Detail | `is_by_appointment_only`, `is_bookings_enabled` |
+| `inspection_metadata` | object | Detail | Inspection planner flag and title |
+| `auction_metadata` | object | Detail | Auction availability header |
+| `tracking_metadata` | object | Detail | `saleMethod`, `adType`, `daysListed`, `corePropertyID`, `hasInteractiveFloorplan` |
+| `market_insights` | object | Detail | Price guide, multi-year series, direction, recent sales data. Present for some listings only |
+| `phone_enquiry_preference` | boolean | Detail | Whether the agent prefers phone enquiries |
+| `homepass_enabled` | boolean | Detail | Whether Homepass digital key access is enabled |
 
 ---
 
-## 💰 Pricing
 
-This Actor uses Pay-Per-Event billing  you pay per property record delivered, not per compute hour. Your budget is never exceeded.
+## 💵 Pricing
 
-| User Tier | Price Per Result |
-|-----------|-----------------|
-| 🆓 FREE | $0.0009 |
-| 🥉 BRONZE | $0.00055 |
-| 🥈 SILVER | $0.0005 |
-| 🥇 GOLD | $0.0005 |
+This Actor uses **pay per event** pricing — you pay for what the run actually returns, not for
+compute time.
 
-**Cost examples at FREE tier:**
-- 100 listings → ~$0.09
-- 1,000 listings → ~$0.90
-- 10,000 listings → ~$9.00
+| Event | When it is charged |
+|---|---|
+| **Actor start** | Once per run, when the run starts. |
+| **Property listing** | Each listing returned from a search: listing ID and URL, price, address with suburb, state and postcode, coordinates, property type, bedrooms, bathrooms, parking spaces and photos. |
+| **Property listing with full detail** | Each listing returned with its full detail record — everything above plus the full description, property features, agent and agency contacts, inspection and auction times, listing status and days on market, nearby schools, market insights and high-resolution photos. Charged for single property URLs, and for runs with **Fetch full property details** enabled. |
 
-Set `ACTOR_MAX_TOTAL_CHARGE_USD` when starting a run to cap your spend. The Actor stops automatically when your configured limit is reached  any record already charged for is always delivered.
+A few notes so there are no surprises:
+
+- If a listing's full detail cannot be retrieved, you still get the listing — charged at the
+  standard **Property listing** price, never the detail price.
+- Set a **maximum cost per run** in the run options and the Actor checks it before it starts
+  working: if the budget cannot pay for a single result, it stops immediately and tells you,
+  rather than running up a bill.
+- Prices drop on higher Apify subscription tiers.
 
 ---
-
 
 ## ⚠️ Important Notes
 
@@ -369,8 +450,9 @@ This Actor extracts publicly available property listing data from domain.com.au.
 ### Social Media
 
 - 💼 **LinkedIn**: [flowextract-api](https://www.linkedin.com/in/flowextract-api/)
-- 🐦 **Twitter**: [@FlowExtractAPI](https://x.com/@FlowExtractAPI)
+- 🐦 **X**: [@FlowExtractAPI](https://x.com/FlowExtractAPI)
 - 📱 **Facebook**: [flowextractapi](https://www.facebook.com/flowextractapi)
+- 🎵 **TikTok**: [@flowextractapi](https://www.tiktok.com/@flowextractapi)
 
 ---
 
@@ -440,3 +522,17 @@ Extract comprehensive advertising data from LinkedIn's Ad Library.
 ---
 
 **Ready to extract Australian property data?** [Start using domain.com.au Scraper now!](https://apify.com/dz_omar/domain-scraper?fpr=smcx63)
+
+---
+
+## Legal & compliance
+
+- Collects **publicly available** listing data only — no login, no private or account-gated content.
+- Respects the source site's rate limits and terms.
+- **Stores no personal information**; agent contact details come from the public listing page itself.
+- Suitable for commercial use.
+- **No affiliation with or endorsement by domain.com.au is implied.**
+
+---
+
+*domain.com.au Scraper — by FlowExtract API. Turn any website into structured data.*
